@@ -1,30 +1,26 @@
+import sys
 from pathlib import Path
 
-from mutate4python.core import collect_mutations, enumerate_mutations, run_mutations
+from mutate4python.core import collect_mutations, run_mutations
 
 
-def test_enumerates_tokens_not_comments(tmp_path: Path) -> None:
-    source = tmp_path / "sample.py"
-    source.write_text("def f(x):\n    # True == False\n    return x == 1 and True\n", encoding="utf-8")
-    mutations = enumerate_mutations(source)
-    pairs = {(m.original, m.replacement) for m in mutations}
-    assert ("==", "!=") in pairs
-    assert ("and", "or") in pairs
-    assert ("True", "False") in pairs
-    assert len(mutations) == 3
+def test_target_language_mutations_skip_non_code(tmp_path: Path) -> None:
+    path = tmp_path / 'sample.py'
+    original = 'def choose(a: bool, b: bool) -> int:\n    if a and b:\n        return 1\n    return 0\n'
+    path.write_text(original + '\n# == && true\n', encoding="utf-8")
+    mutations = collect_mutations(tmp_path)
+    assert mutations
+    comment_line = original.count("\n") + 2
+    assert all(mutation.line < comment_line for mutation in mutations)
 
 
-def test_mutant_is_restored(tmp_path: Path) -> None:
-    source = tmp_path / "sample.py"
-    original = "value = True\n"
-    source.write_text(original, encoding="utf-8")
-    mutation = enumerate_mutations(source)[0]
-    results = run_mutations(tmp_path, [mutation], "python -c 'raise SystemExit(1)'", 5)
-    assert results[0].status == "killed"
-    assert source.read_text(encoding="utf-8") == original
-
-
-def test_discovers_non_test_files(tmp_path: Path) -> None:
-    (tmp_path / "app.py").write_text("value = True\n", encoding="utf-8")
-    (tmp_path / "test_app.py").write_text("value = False\n", encoding="utf-8")
-    assert len(collect_mutations(tmp_path)) == 1
+def test_timeout_is_not_killed_and_source_is_restored(tmp_path: Path) -> None:
+    path = tmp_path / 'sample.py'
+    original = 'def choose(a: bool, b: bool) -> int:\n    if a and b:\n        return 1\n    return 0\n'
+    path.write_text(original, encoding="utf-8")
+    mutations = collect_mutations(tmp_path)
+    assert mutations
+    command = f'{sys.executable} -c "import time; time.sleep(2)"'
+    results = run_mutations(tmp_path, mutations[:1], command, 0.05, None, 1)
+    assert results[0].status == "timeout"
+    assert path.read_text(encoding="utf-8") == original

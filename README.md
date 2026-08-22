@@ -1,30 +1,13 @@
 # mutate4python
 
-`mutate4python` performs source-level mutation testing for Python projects. It changes one operator at a time, runs the test command, and restores the source file after every mutant.
-
-Supported mutations include boolean constants, `and`/`or`, comparison operators, and arithmetic operators. Comments and string literals are not mutated because candidates come from Python's tokenizer.
-
-## Install
+`mutate4python` performs syntax-aware mutation testing for Python. It verifies the baseline, restores source through a crash-recovery journal, separates timeouts and compile errors from killed mutants, and writes a versioned JSON manifest.
 
 ```bash
 pipx install git+https://github.com/lukasa1993/mutate4python.git
+mutate4python --test-command "<project test command>" --validate-command "<project build command>"
 ```
 
-## Run
-
-```bash
-mutate4python --test-command "pytest -q"
-```
-
-Useful controls:
-
-```bash
-mutate4python --list
-mutate4python --max-mutants 20 --timeout 15
-mutate4python --json --manifest target/mutation/mutate4python.json
-```
-
-The command exits with status `2` when one or more mutants survive. It always restores the changed file, including when a test command times out.
+Compiled C-family projects require a detected or explicit validation command. Timeouts, invalid syntax, and compile errors return status `1`; surviving mutants return status `2`.
 
 ## Development
 
